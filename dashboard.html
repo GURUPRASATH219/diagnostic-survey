@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Results dashboard</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .wrap{max-width:1180px}
+  .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:16px 0}
+  .filters label{font-size:12px;color:var(--ink-2);display:flex;flex-direction:column;gap:4px;flex:1 1 150px;max-width:230px}
+  .filters .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .filters select{padding:8px 10px;font-size:14px}
+  .filters .spacer{flex:1}
+  .btn.sm{padding:8px 14px;font-size:13px}
+  .banner{background:#fff6df;border:1px solid #f0dca8;color:#5c4300;border-radius:8px;padding:10px 14px;font-size:13px;margin-top:14px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .kpi .lab{font-size:12px;color:var(--ink-2)}
+  .kpi .val{font-size:30px;font-weight:600;letter-spacing:-.01em;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .val small{font-size:15px;color:var(--ink-3);font-weight:400}
+  .kpi .sub{font-size:13px;color:var(--ink-2);margin-top:2px}
+  .lvl{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  section.card{margin-top:16px}
+  .sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .sec-head h2{font-size:20px}
+  .pbar{display:grid;grid-template-columns:minmax(180px,300px) 1fr 170px;gap:14px;align-items:center;padding:9px 0}
+  .pbar .nm{font-size:14px}
+  .pbar .nm small{display:block;color:var(--ink-3);font-size:12px}
+  .track{position:relative;height:22px;border-left:1px solid var(--line-2)}
+  .track .fill{position:absolute;left:0;top:3px;bottom:3px;background:#2370cd;border-radius:0 4px 4px 0}
+  .track .band{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--line-2)}
+  .axis{display:grid;grid-template-columns:minmax(180px,300px) 1fr 170px;gap:14px;font-size:11px;color:var(--ink-3)}
+  .axis .ticks{position:relative;height:16px}
+  .axis .ticks span{position:absolute;transform:translateX(-50%)}
+  .pbar .v{font-variant-numeric:tabular-nums;font-size:14px;display:flex;gap:8px;align-items:center}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--ink-2);font-weight:600;background:#fafbfa}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .heat td.cell{text-align:center;font-variant-numeric:tabular-nums;font-weight:600;border:2px solid #fff;border-radius:4px}
+  .heat td.cell.sup{color:var(--ink-3);font-weight:400;background:#f4f5f6}
+  .heat th{text-align:center}
+  .heat th:first-child,.heat td:first-child{text-align:left}
+  .dist{display:flex;height:16px;width:100%;min-width:140px}
+  .dist i{display:block;height:100%;margin-right:2px}
+  .dist i:last-child{margin-right:0}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .stmt td{vertical-align:middle}
+  .stmt td.txt{max-width:460px}
+  .stmt .pid{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .seg{display:inline-flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--ink-2)}
+  .seg button.on{background:var(--accent);color:#fff}
+  .comments h3{margin-top:16px;color:var(--accent)}
+  .comments blockquote{margin:0 0 8px;padding:10px 14px;background:#f7f8f7;border-left:3px solid var(--line-2);border-radius:0;font-size:14px}
+  .note{font-size:13px;color:var(--ink-2);border-left:3px solid var(--gold);padding:4px 0 4px 14px;border-radius:0}
+  .scale-tbl td:first-child{white-space:nowrap}
+  #tip{position:fixed;pointer-events:none;background:#16202b;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;max-width:280px;z-index:50;display:none;line-height:1.4}
+  .login{max-width:440px;margin:60px auto}
+  .empty{padding:40px;text-align:center;color:var(--ink-2)}
+  .tablewrap{overflow-x:auto}
+  @media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.pbar,.axis{grid-template-columns:1fr}.axis .first,.axis .last{display:none}}
+  @media print{
+    body{background:#fff}.topbar{background:#fff;color:var(--ink);border-bottom:2px solid var(--accent)}
+    .noprint,.filters label select,.filters .btn{display:none!important}
+    section.card,.kpi{break-inside:avoid;border-color:#ddd}
+    .filters{padding:6px 0}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand" id="brand">Results dashboard<small>&nbsp;</small></div>
+  <span class="pill" id="srcPill"></span>
+</div></div>
+
+<main class="wrap" style="padding-bottom:60px">
+  <div id="login" class="card login hidden">
+    <h2>Dashboard access</h2>
+    <p class="muted small">Enter the admin key from the <b>Settings</b> tab of your Google Sheet.</p>
+    <label class="field"><span>Admin key</span><input type="text" id="keyIn" autocomplete="off"></label>
+    <div class="err hidden" id="keyErr"></div>
+    <button class="btn" id="keyBtn">Open dashboard</button>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="filters" id="filters"></div>
+    <div id="body"></div>
+  </div>
+</main>
+<div id="tip"></div>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  let CFG, ROWS=[], SOURCE='';
+  const F={round:'',org:'',department:'',role:''};
+  let breakdownDim='department', stmtSort='pillar';
+  const DIST=['#c23b3c','#f0a3a3','#d3d7db','#8fbbe8','#2370cd'];
+  const DIST_LAB=['Strongly disagree','Disagree','Neither','Agree','Strongly agree'];
+  const KEY_STORE='diag_admin_key';
+
+  /* ---------- tooltip ---------- */
+  const tip=document.getElementById('tip');
+  document.addEventListener('mousemove',e=>{
+    const t=e.target.closest('[data-tip]');
+    if(!t){ tip.style.display='none'; return; }
+    tip.textContent=t.getAttribute('data-tip'); tip.style.display='block';
+    const x=Math.min(e.clientX+14, window.innerWidth-tip.offsetWidth-8);
+    tip.style.left=x+'px'; tip.style.top=(e.clientY+16)+'px';
+  });
+
+  /* ---------- data loading ---------- */
+  async function fetchLive(key){
+    const r=await fetch(API_URL+'?action=data&key='+encodeURIComponent(key),{cache:'no-store'});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'Access denied');
+    CFG=j.config;
+    document.getElementById('brand').innerHTML=esc(CFG.settings.brand||'')+'<small>'+esc(CFG.settings.title||'')+' · Results</small>';
+    return j.rows||[];
+  }
+
+  async function start(){
+    let key=''; try{ key=localStorage.getItem(KEY_STORE)||''; }catch(e){}
+    if(key){ try{ ROWS=await fetchLive(key); SOURCE='live'; showApp(); return; }catch(e){} }
+    showLogin();
+  }
+  function showLogin(){
+    document.getElementById('login').classList.remove('hidden');
+    const b=document.getElementById('keyBtn'), inp=document.getElementById('keyIn'), er=document.getElementById('keyErr');
+    const go=async()=>{
+      const k=inp.value.trim(); if(!k){ er.textContent='Enter the key first.'; er.classList.remove('hidden'); return; }
+      b.disabled=true; b.textContent='Checking…';
+      try{ ROWS=await fetchLive(k); SOURCE='live'; try{localStorage.setItem(KEY_STORE,k);}catch(e){} document.getElementById('login').classList.add('hidden'); showApp(); }
+      catch(e){ er.textContent='That key did not work ('+e.message+').'; er.classList.remove('hidden'); b.disabled=false; b.textContent='Open dashboard'; }
+    };
+    b.onclick=go; inp.addEventListener('keydown',e=>{ if(e.key==='Enter') go(); }); inp.addEventListener('input',()=>er.classList.add('hidden'));
+  }
+  function showApp(){
+    document.getElementById('srcPill').textContent='Live · Google Sheet';
+    document.getElementById('app').classList.remove('hidden');
+    const rounds=uniq(ROWS.map(r=>r.round)); if(rounds.length>1 && !F.round) F.round=rounds[rounds.length-1];
+    renderFilters(); render();
+  }
+
+  /* ---------- helpers ---------- */
+  function uniq(a){ return [...new Set(a.filter(x=>x!=null&&x!==''))].sort(); }
+  const minN=()=>Math.max(1,parseInt(CFG.settings.min_group_size||'3',10)||3);
+  function filtered(){ return ROWS.filter(r=>(!F.round||r.round===F.round)&&(!F.org||r.org===F.org)&&(!F.department||r.department===F.department)&&(!F.role||r.role===F.role)); }
+  function val(v){ const n=Number(v); return (v==null||v===''||String(v).toUpperCase()==='NA'||isNaN(n))?null:n; }
+  function fmt(x){ return x==null?'—':x.toFixed(2); }
+
+  function score(rows){
+    const P={}, Q={};
+    CFG.pillars.forEach(p=>P[p.id]={total:0,valid:0,na:0});
+    CFG.questions.forEach(q=>Q[q.id]={total:0,valid:0,na:0,dist:[0,0,0,0,0]});
+    rows.forEach(r=>{
+      CFG.questions.forEach(q=>{
+        const raw=r.answers?r.answers[q.id]:undefined; if(raw==null||raw==='') return;
+        const v=val(raw);
+        if(v==null){ Q[q.id].na++; if(P[q.pillar]) P[q.pillar].na++; return; }
+        Q[q.id].total+=v; Q[q.id].valid++; Q[q.id].dist[v-1]++;
+        if(P[q.pillar]){ P[q.pillar].total+=v; P[q.pillar].valid++; }
+      });
+    });
+    Object.values(P).forEach(o=>o.avg=o.valid?o.total/o.valid:null);
+    Object.values(Q).forEach(o=>o.avg=o.valid?o.total/o.valid:null);
+    let wsum=0, s=0;
+    CFG.pillars.forEach(p=>{ if(P[p.id].avg!=null){ const w=Number(p.weight)||20; s+=w*P[p.id].avg; wsum+=w; } });
+    return {P,Q,overall:wsum?s/wsum:null,n:rows.length};
+  }
+
+  function blue(score){
+    const stops=['#e3eefb','#b6d5f8','#84b9f3','#519ced','#2370cd','#1757ac'];
+    const t=Math.max(0,Math.min(1,(score-1)/4)); return stops[Math.round(t*(stops.length-1))];
+  }
+  function lvlBadge(sc){
+    const m=maturityFor(sc,CFG); if(!m) return '<span class="muted small">—</span>';
+    const bg=['#eef3f9','#d7e6f8','#a9cbf2','#4f93e0','#1757ac'][m.level-1], fg=m.level>=4?'#fff':'#0e3d7e';
+    return '<span class="lvl" style="background:'+bg+';color:'+fg+'" data-tip="'+esc(m.desc)+'">L'+m.level+' · '+esc(m.name)+'</span>';
+  }
+
+  /* ---------- filters ---------- */
+  function renderFilters(){
+    const opt=(k,label,list)=>'<label>'+label+'<select data-f="'+k+'"><option value="">All</option>'+list.map(x=>'<option'+(F[k]===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>';
+    document.getElementById('filters').innerHTML=
+      opt('round','Survey round',uniq(ROWS.map(r=>r.round)))+
+      opt('org','Organisation',uniq(ROWS.map(r=>r.org)))+
+      opt('department','Department',uniq(ROWS.map(r=>r.department)))+
+      opt('role','Role',uniq(ROWS.map(r=>r.role)))+
+      '<span class="spacer"></span><span class="acts">'+
+      '<button class="btn ghost sm noprint" id="refresh">Refresh</button><button class="btn ghost sm noprint" id="logout">Sign out</button>'+
+      '<button class="btn ghost sm noprint" id="csv">Export CSV</button><button class="btn sm noprint" id="print">Print / save PDF</button></span>';
+    document.querySelectorAll('[data-f]').forEach(s=>s.onchange=()=>{ F[s.dataset.f]=s.value; render(); });
+    document.getElementById('csv').onclick=exportCsv;
+    document.getElementById('print').onclick=()=>window.print();
+    document.getElementById('logout').onclick=()=>{ try{localStorage.removeItem(KEY_STORE);}catch(e){} location.reload(); };
+    const rf=document.getElementById('refresh');
+    if(rf) rf.onclick=async()=>{ rf.textContent='Refreshing…'; try{ let k=''; try{k=localStorage.getItem(KEY_STORE)||'';}catch(e){} ROWS=await fetchLive(k); renderFilters(); render(); }catch(e){ rf.textContent='Refresh failed'; } };
+  }
+
+  /* ---------- main render ---------- */
+  function render(){
+    const rows=filtered(), body=document.getElementById('body');
+    const scopeTxt=[F.org||'All organisations',F.department||'all departments',F.role||'all roles'].join(' · ')+(F.round?' · '+F.round:'');
+    if(!rows.length){ body.innerHTML='<div class="card empty">No responses match these filters yet.</div>'; return; }
+    if(rows.length<minN() && (F.department||F.role)){
+      body.innerHTML='<div class="card empty">Only '+rows.length+' response(s) match this selection. Results are hidden below '+minN()+' responses to protect anonymity. Widen the filters.</div>'; return;
+    }
+    const S=score(rows);
+    const ranked=CFG.pillars.filter(p=>S.P[p.id].avg!=null).sort((a,b)=>S.P[b.id].avg-S.P[a.id].avg);
+    const best=ranked[0], worst=ranked[ranked.length-1];
+    const pIndex=id=>CFG.pillars.findIndex(p=>p.id===id)+1;
+
+    let h='<p class="small muted" style="margin:0 0 12px">Showing: '+esc(scopeTxt)+'</p>';
+    h+='<div class="kpis">'+
+      '<div class="kpi"><div class="lab">Responses</div><div class="val">'+S.n+'</div><div class="sub">'+uniq(rows.map(r=>r.org)).length+' organisation(s)</div></div>'+
+      '<div class="kpi"><div class="lab">Overall maturity score</div><div class="val">'+fmt(S.overall)+' <small>/ 5</small></div><div class="sub">'+lvlBadge(S.overall)+'</div></div>'+
+      '<div class="kpi"><div class="lab">Strongest pillar</div><div class="val" style="font-size:22px;margin-top:6px">'+(best?fmt(S.P[best.id].avg):'—')+'</div><div class="sub">'+(best?pIndex(best.id)+' · '+esc(best.name):'')+'</div></div>'+
+      '<div class="kpi"><div class="lab">Weakest pillar</div><div class="val" style="font-size:22px;margin-top:6px">'+(worst?fmt(S.P[worst.id].avg):'—')+'</div><div class="sub">'+(worst?pIndex(worst.id)+' · '+esc(worst.name):'')+'</div></div>'+
+    '</div>';
+
+    /* pillar bars */
+    h+='<section class="card"><div class="sec-head"><h2>Pillar scores</h2><span class="small muted">Average of valid ratings, N/A excluded · gridlines mark maturity bands</span></div>';
+    CFG.pillars.forEach((p,i)=>{
+      const o=S.P[p.id], w=o.avg==null?0:((o.avg-1)/4*100);
+      h+='<div class="pbar"><div class="nm">'+(i+1)+' · '+esc(p.name)+'<small>'+o.valid+' valid ratings · '+o.na+' N/A</small></div>'+
+        '<div class="track" data-tip="'+esc(p.name)+': '+fmt(o.avg)+' / 5 ('+o.valid+' valid ratings)">'+
+          [1.8,2.6,3.4,4.2].map(b=>'<span class="band" style="left:'+((b-1)/4*100)+'%"></span>').join('')+
+          '<span class="fill" style="width:'+w+'%"></span></div>'+
+        '<div class="v"><b>'+fmt(o.avg)+'</b>'+lvlBadge(o.avg)+'</div></div>';
+    });
+    h+='<div class="axis"><span class="first"></span><div class="ticks">'+[1,2,3,4,5].map(t=>'<span style="left:'+((t-1)/4*100)+'%">'+t+'</span>').join('')+'</div><span class="last"></span></div>';
+    h+='<div class="tablewrap" style="margin-top:18px"><table><thead><tr><th>Transformation pillar</th><th class="num">Weight</th><th class="num">Total score</th><th class="num">Valid responses</th><th class="num">Average / 5</th><th>Maturity level</th></tr></thead><tbody>'+
+      CFG.pillars.map((p,i)=>{ const o=S.P[p.id]; return '<tr><td>'+(i+1)+' – '+esc(p.name)+'</td><td class="num">'+(Number(p.weight)||20)+'%</td><td class="num">'+o.total+'</td><td class="num">'+o.valid+'</td><td class="num"><b>'+fmt(o.avg)+'</b></td><td>'+lvlBadge(o.avg)+'</td></tr>'; }).join('')+
+      '<tr><td><b>Overall</b> (weighted average of pillar averages)</td><td></td><td></td><td></td><td class="num"><b>'+fmt(S.overall)+'</b></td><td>'+lvlBadge(S.overall)+'</td></tr>'+
+    '</tbody></table></div></section>';
+
+    /* breakdown heatmap */
+    const dims={department:'Department',role:'Role',org:'Organisation'};
+    const groups=uniq(rows.map(r=>r[breakdownDim]));
+    h+='<section class="card"><div class="sec-head"><h2>Breakdown by '+dims[breakdownDim].toLowerCase()+'</h2><div class="seg noprint">'+
+      Object.keys(dims).map(k=>'<button data-dim="'+k+'" class="'+(k===breakdownDim?'on':'')+'">'+dims[k]+'</button>').join('')+'</div></div>'+
+      '<div class="tablewrap"><table class="heat"><thead><tr><th>'+dims[breakdownDim]+'</th><th class="num">n</th>'+CFG.pillars.map((p,i)=>'<th data-tip="'+esc(p.name)+'">P'+(i+1)+'</th>').join('')+'<th>Overall</th></tr></thead><tbody>';
+    groups.forEach(g=>{
+      const gr=rows.filter(r=>r[breakdownDim]===g), gs=score(gr), sup=gr.length<minN();
+      const cell=(sc,label)=> sup? '<td class="cell sup" data-tip="Hidden: fewer than '+minN()+' responses">—</td>' :
+        (sc==null?'<td class="cell sup">—</td>':'<td class="cell" style="background:'+blue(sc)+';color:'+(sc>3.4?'#fff':'#0e3d7e')+'" data-tip="'+esc(g)+' · '+esc(label)+': '+fmt(sc)+' ('+(maturityFor(sc,CFG)||{}).name+')">'+fmt(sc)+'</td>');
+      h+='<tr><td>'+esc(g)+'</td><td class="num">'+gr.length+'</td>'+CFG.pillars.map(p=>cell(gs.P[p.id].avg,p.name)).join('')+cell(gs.overall,'Overall')+'</tr>';
+    });
+    h+='</tbody></table></div><p class="small muted" style="margin:10px 0 0">Darker = higher score. Groups with fewer than '+minN()+' responses are hidden to protect anonymity.</p></section>';
+
+    /* statements */
+    let list=CFG.questions.map(q=>({q,o:S.Q[q.id],pi:CFG.pillars.findIndex(p=>p.id===q.pillar)}));
+    if(stmtSort==='low') list=list.filter(x=>x.o.avg!=null).sort((a,b)=>a.o.avg-b.o.avg);
+    if(stmtSort==='high') list=list.filter(x=>x.o.avg!=null).sort((a,b)=>b.o.avg-a.o.avg);
+    h+='<section class="card"><div class="sec-head"><h2>Statement analysis</h2><div class="seg noprint">'+
+      [['pillar','By pillar'],['low','Lowest first'],['high','Highest first']].map(s=>'<button data-sort="'+s[0]+'" class="'+(s[0]===stmtSort?'on':'')+'">'+s[1]+'</button>').join('')+'</div></div>'+
+      '<div class="legend" style="margin-bottom:10px">'+DIST.map((c,i)=>'<span><i style="background:'+c+'"></i>'+(i+1)+' '+DIST_LAB[i]+'</span>').join('')+'</div>'+
+      '<div class="tablewrap"><table class="stmt"><thead><tr><th>#</th><th>Statement</th><th style="min-width:180px">Response spread</th><th class="num">Avg</th><th class="num">% agree</th><th class="num">N/A</th></tr></thead><tbody>';
+    let lastP=null;
+    list.forEach(x=>{
+      if(stmtSort==='pillar' && lastP!==x.pi){ lastP=x.pi; h+='<tr><td colspan="6" style="background:#f6f8f8;font-weight:600;color:var(--accent);font-size:13px">Pillar '+(x.pi+1)+' – '+esc(CFG.pillars[x.pi].name)+'</td></tr>'; }
+      const o=x.o, n=o.valid, agree=n?Math.round(100*(o.dist[3]+o.dist[4])/n):null;
+      const segs=o.dist.map((c,i)=>c?'<i style="width:'+(100*c/n)+'%;background:'+DIST[i]+'" data-tip="'+DIST_LAB[i]+': '+c+' ('+Math.round(100*c/n)+'%)"></i>':'').join('');
+      h+='<tr><td class="pid">'+(x.pi+1)+'.'+x.q.id.split('.').pop()+'</td><td class="txt">'+esc(x.q.text)+'</td><td><div class="dist">'+segs+'</div></td><td class="num"><b>'+fmt(o.avg)+'</b></td><td class="num">'+(agree==null?'—':agree+'%')+'</td><td class="num">'+o.na+'</td></tr>';
+    });
+    h+='</tbody></table></div></section>';
+
+    /* comments */
+    const showComments=rows.length>=minN();
+    h+='<section class="card comments"><div class="sec-head"><h2>Comments and examples</h2><span class="small muted">Shown without names, roles or departments</span></div>';
+    if(!showComments) h+='<p class="muted">Comments are hidden for selections with fewer than '+minN()+' responses.</p>';
+    else{
+      let any=false;
+      CFG.pillars.forEach((p,i)=>{
+        const cs=rows.map(r=>(r.comments||{})[p.id]).filter(c=>c&&String(c).trim());
+        if(!cs.length) return; any=true;
+        h+='<h3>Pillar '+(i+1)+' – '+esc(p.name)+' <span class="muted small" style="font-weight:400">('+cs.length+')</span></h3>'+cs.map(c=>'<blockquote>'+esc(c)+'</blockquote>').join('');
+      });
+      if(!any) h+='<p class="muted">No comments in this selection.</p>';
+    }
+    h+='</section>';
+
+    /* maturity scale + note */
+    h+='<section class="card"><div class="sec-head"><h2>Maturity scale</h2></div><table class="scale-tbl"><thead><tr><th>Average score</th><th>Maturity level</th><th>Description</th></tr></thead><tbody>'+
+      CFG.maturity.map(m=>'<tr><td>'+Number(m.min).toFixed(2)+'–'+Number(m.max).toFixed(2)+'</td><td>'+lvlBadge((Number(m.min)+Number(m.max))/2)+'</td><td>'+esc(m.desc)+'</td></tr>').join('')+
+      '</tbody></table>'+(CFG.note?'<p class="note" style="margin-top:16px"><b>Validation note.</b> '+esc(CFG.note)+'</p>':'')+'</section>';
+
+    body.innerHTML=h;
+    body.querySelectorAll('[data-dim]').forEach(b=>b.onclick=()=>{ breakdownDim=b.dataset.dim; render(); });
+    body.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{ stmtSort=b.dataset.sort; render(); });
+  }
+
+  /* ---------- CSV ---------- */
+  function exportCsv(){
+    const rows=filtered();
+    const head=['date','round','organisation','role','department'].concat(CFG.questions.map(q=>q.id)).concat(CFG.pillars.map(p=>p.id+'_comment'));
+    const q=v=>{ const s=String(v==null?'':v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+    const lines=[head.join(',')].concat(rows.map(r=>[r.date,r.round,r.org,r.role,r.department].concat(CFG.questions.map(x=>(r.answers||{})[x.id])).concat(CFG.pillars.map(p=>(r.comments||{})[p.id])).map(q).join(',')));
+    const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='diagnostic_responses.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

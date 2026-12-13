@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Survey</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<style>
+  .progress{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid var(--line)}
+  .progress .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+  .progress .bar i{display:block;height:100%;width:0;background:var(--accent-2);transition:width .25s}
+  .progress .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);margin-top:6px}
+  .steps{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .steps button{border:1px solid var(--line-2);background:#fff;color:var(--ink-2);font-size:12px;padding:4px 10px;border-radius:999px;cursor:pointer}
+  .steps button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .steps button.done{border-color:var(--accent-2);color:var(--accent)}
+  .scale-legend{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;font-size:11px;color:var(--ink-3);text-align:center;margin:18px 0 6px}
+  .q{border-top:1px solid var(--line);padding:18px 0}
+  .q:first-of-type{border-top:0}
+  .q.missing .qtext{color:var(--danger)}
+  .qtext{display:flex;gap:12px;margin-bottom:12px}
+  .qtext b{color:var(--accent);min-width:30px;font-variant-numeric:tabular-nums}
+  .opts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .opts button{border:1px solid var(--line-2);background:#fff;border-radius:8px;padding:10px 0;font-size:15px;font-weight:600;color:var(--ink-2);cursor:pointer;line-height:1.1}
+  .opts button small{display:block;font-weight:400;font-size:10.5px;margin-top:3px;color:var(--ink-3)}
+  .opts button:hover{border-color:var(--accent-2)}
+  .opts button.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+  .opts button.sel small{color:#dbe7ea}
+  .opts button.na{color:var(--ink-3)}
+  @media (min-width:641px){.opts button small{display:none}}
+  @media (max-width:640px){.scale-legend{display:none}}
+  .nav{display:flex;justify-content:space-between;gap:12px;margin-top:22px}
+  .hidden{display:none!important}
+  .done-mark{width:56px;height:56px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 14px}
+  .review-row{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+  .review-row:first-child{border-top:0}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap">
+  <div class="brand" id="brand">&nbsp;<small>&nbsp;</small></div>
+</div></div>
+
+<div class="wrap" id="progressWrap" style="display:none">
+  <div class="progress">
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="meta"><span id="progText">0 of 0 answered</span><span id="stepText"></span></div>
+    <div class="steps" id="steps"></div>
+  </div>
+</div>
+
+<main class="wrap" style="padding-top:24px;padding-bottom:60px">
+  <div id="loading" class="card muted">Loading questionnaire…</div>
+  <div id="screen"></div>
+</main>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  let CFG, ORG='', step=0, state;
+  const params=new URLSearchParams(location.search);
+  const CODE=(params.get('c')||'').trim();
+  const STORE='diag_progress_'+CODE;
+  const LABELS=['Strongly disagree','Disagree','Neither agree nor disagree','Agree','Strongly agree','Not applicable / not sure'];
+  const SHORT=['Strongly\ndisagree','Disagree','Neutral','Agree','Strongly\nagree','Not sure'];
+
+  function save(){ try{ localStorage.setItem(STORE, JSON.stringify(state)); }catch(e){} }
+  function restore(){ try{ return JSON.parse(localStorage.getItem(STORE)||'null'); }catch(e){ return null; } }
+
+  function pillars(){ return CFG.pillars; }
+  function qs(pid){ return CFG.questions.filter(q=>q.pillar===pid); }
+  function answeredCount(){ return CFG.questions.filter(q=>state.answers[q.id]!=null).length; }
+
+  function renderProgress(){
+    const total=CFG.questions.length, n=answeredCount();
+    document.getElementById('barFill').style.width=(100*n/total)+'%';
+    document.getElementById('progText').textContent=n+' of '+total+' statements answered';
+    const P=pillars();
+    document.getElementById('stepText').textContent= step>0 && step<=P.length ? 'Pillar '+step+' of '+P.length : (step>P.length?'Review':'Your details');
+    const s=document.getElementById('steps'); s.innerHTML='';
+    const items=[{t:'Details'}].concat(P.map((p,i)=>({t:'Pillar '+(i+1),pid:p.id}))).concat([{t:'Review'}]);
+    items.forEach((it,i)=>{
+      const b=document.createElement('button'); b.type='button'; b.textContent=it.t;
+      if(i===step) b.className='on';
+      else if(it.pid && qs(it.pid).every(q=>state.answers[q.id]!=null)) b.className='done';
+      b.onclick=()=>{ if(i>0 && !detailsValid()){ go(0); showDetailsErrors(); return;} go(i); };
+      s.appendChild(b);
+    });
+  }
+
+  function detailsValid(){ return state.org && state.role && state.department; }
+
+  function selectOrInput(id,label,list,val){
+    if(list.length){
+      const opts=['<option value="">Select…</option>'].concat(list.concat(['Prefer not to say']).map(o=>'<option'+(o===val?' selected':'')+'>'+esc(o)+'</option>')).join('');
+      return '<label class="field"><span>'+label+'</span><select id="'+id+'">'+opts+'</select><div class="err hidden" id="'+id+'Err">Please choose one.</div></label>';
+    }
+    return '<label class="field"><span>'+label+'</span><input type="text" id="'+id+'" value="'+esc(val||'')+'"><div class="err hidden" id="'+id+'Err">Please fill this in.</div></label>';
+  }
+
+  function screenDetails(){
+    const S=CFG.settings;
+    const orgHtml='<label class="field"><span>Organisation</span><input type="text" value="'+esc(ORG)+'" disabled></label>';
+    return '<div class="card">'+
+      '<div class="eyebrow">'+esc(S.subtitle||'Diagnostic questionnaire')+'</div>'+
+      '<h1>'+esc(S.title)+'</h1>'+
+      '<p class="muted">'+esc(S.intro)+'</p>'+
+      '<p class="small muted">It takes about 10–12 minutes. Your name is not collected, and results are only reported for groups, never for individuals. Your progress is saved on this device if you need to pause.</p>'+
+      '<div style="height:10px"></div>'+
+      '<div class="grid2">'+orgHtml+
+        selectOrInput('role','Your role',splitList(S.roles),state.role)+
+        selectOrInput('department','Department',splitList(S.departments),state.department)+
+      '</div>'+
+      '<div class="nav"><span></span><button class="btn" id="next">Start the questionnaire →</button></div>'+
+    '</div>';
+  }
+
+  function bindDetails(){
+    ['org','role','department'].forEach(k=>{
+      const el=document.getElementById(k); if(!el) return;
+      const h=()=>{ state[k]=el.value.trim(); save(); document.getElementById(k+'Err').classList.add('hidden'); };
+      el.addEventListener('change',h); el.addEventListener('input',h);
+    });
+    document.getElementById('next').onclick=()=>{ if(!detailsValid()){ showDetailsErrors(); return; } go(1); };
+  }
+  function showDetailsErrors(){ ['org','role','department'].forEach(k=>{ const e=document.getElementById(k+'Err'); if(e && !state[k]) e.classList.remove('hidden'); }); }
+
+  function screenPillar(i){
+    const p=pillars()[i-1], list=qs(p.id);
+    let h='<div class="card">'+
+      '<h2>'+esc(p.name)+'</h2>'+
+      '<p class="muted small" style="margin:4px 0 0">'+esc(p.objective||'')+'</p>'+
+      '<div class="scale-legend"><span>1 · Strongly disagree</span><span>2 · Disagree</span><span>3 · Neither agree nor disagree</span><span>4 · Agree</span><span>5 · Strongly agree</span><span>N/A · Not applicable / not sure</span></div>';
+    list.forEach((q,qi)=>{
+      const v=state.answers[q.id];
+      h+='<div class="q" id="q_'+cssId(q.id)+'"><div class="qtext"><b>'+(qi+1)+'.</b><span>'+esc(q.text)+'</span></div><div class="opts" role="radiogroup" aria-label="'+esc(q.text)+'">';
+      ['1','2','3','4','5','NA'].forEach((o,oi)=>{
+        h+='<button type="button" role="radio" aria-checked="'+(v===o)+'" title="'+LABELS[oi]+'" data-q="'+esc(q.id)+'" data-v="'+o+'" class="'+(v===o?'sel ':'')+(o==='NA'?'na':'')+'">'+(o==='NA'?'N/A':o)+'<small>'+SHORT[oi].replace('\n','<br>')+'</small></button>';
+      });
+      h+='</div></div>';
+    });
+    h+='<label class="field" style="margin-top:18px"><span>Comments or examples <span class="muted" style="font-weight:400">(optional)</span></span><textarea id="comment" placeholder="Anything that would help explain your ratings for this pillar">'+esc(state.comments[p.id]||'')+'</textarea></label>';
+    h+='<div class="err hidden" id="pErr">Please rate every statement (choose N/A if you are not sure).</div>';
+    h+='<div class="nav"><button class="btn ghost" id="back">← Back</button><button class="btn" id="next">'+(i<pillars().length?'Next pillar →':'Review answers →')+'</button></div></div>';
+    return h;
+  }
+  function cssId(s){ return String(s).replace(/[^a-zA-Z0-9_-]/g,'_'); }
+
+  function bindPillar(i){
+    const p=pillars()[i-1];
+    document.querySelectorAll('.opts button').forEach(b=>{
+      b.onclick=()=>{
+        const id=b.dataset.q; state.answers[id]=b.dataset.v; save();
+        b.parentNode.querySelectorAll('button').forEach(x=>{ x.classList.toggle('sel',x===b); x.setAttribute('aria-checked',x===b); });
+        b.closest('.q').classList.remove('missing');
+        if(qs(p.id).every(q=>state.answers[q.id]!=null)) document.getElementById('pErr').classList.add('hidden');
+        renderProgress();
+      };
+    });
+    const c=document.getElementById('comment');
+    c.addEventListener('input',()=>{ state.comments[p.id]=c.value; save(); });
+    document.getElementById('back').onclick=()=>go(i-1);
+    document.getElementById('next').onclick=()=>{
+      const miss=qs(p.id).filter(q=>state.answers[q.id]==null);
+      if(miss.length){
+        miss.forEach(q=>document.getElementById('q_'+cssId(q.id)).classList.add('missing'));
+        document.getElementById('pErr').classList.remove('hidden');
+        document.getElementById('q_'+cssId(miss[0].id)).scrollIntoView({behavior:'smooth',block:'center'});
+        return;
+      }
+      go(i+1);
+    };
+  }
+
+  function screenReview(){
+    const P=pillars();
+    let rows=P.map((p,i)=>{
+      const list=qs(p.id), done=list.filter(q=>state.answers[q.id]!=null).length;
+      return '<div class="review-row"><span>Pillar '+(i+1)+' · '+esc(p.name)+'</span><span class="'+(done===list.length?'':'err')+'">'+done+' / '+list.length+'</span></div>';
+    }).join('');
+    const ok=answeredCount()===CFG.questions.length && detailsValid();
+    return '<div class="card"><div class="eyebrow">Review</div><h2>Ready to submit?</h2>'+
+      '<p class="muted small">'+esc(state.org)+' · '+esc(state.role)+' · '+esc(state.department)+'</p>'+
+      '<div style="margin:14px 0">'+rows+'</div>'+
+      (ok?'':'<div class="err">Some statements are still unanswered. Use the pillar buttons above to finish them.</div>')+
+      '<div class="err hidden" id="sendErr"></div>'+
+      '<div class="nav"><button class="btn ghost" id="back">← Back</button><button class="btn" id="submit" '+(ok?'':'disabled')+'>Submit responses</button></div></div>';
+  }
+
+  function bindReview(){
+    document.getElementById('back').onclick=()=>go(pillars().length);
+    const btn=document.getElementById('submit');
+    btn.onclick=async()=>{
+      btn.disabled=true; btn.textContent='Submitting…';
+      const payload={ c:CODE, round:CFG.settings.round||'', org:state.org, role:state.role, department:state.department, answers:state.answers, comments:state.comments };
+      try{
+        const r=await fetch(API_URL,{method:'POST',body:JSON.stringify(payload)});
+        const j=await r.json();
+        if(!j || j.ok!==true) throw new Error((j&&j.error)||'Server rejected the response');
+        try{ localStorage.removeItem(STORE); }catch(e){}
+        thanks();
+      }catch(e){
+        btn.disabled=false; btn.textContent='Submit responses';
+        const el=document.getElementById('sendErr'); el.textContent='Could not submit: '+e.message+'. Please check your connection and try again — your answers are still saved.'; el.classList.remove('hidden');
+      }
+    };
+  }
+
+  function thanks(){
+    document.getElementById('progressWrap').style.display='none';
+    document.getElementById('screen').innerHTML='<div class="card" style="text-align:center;padding:48px 24px"><div class="done-mark">✓</div><h2>Responses submitted</h2><p class="muted">'+esc(CFG.settings.thank_you||'Thank you.')+'</p></div>';
+    window.scrollTo(0,0);
+  }
+
+  function go(i){
+    step=i; const P=pillars(); const el=document.getElementById('screen');
+    document.getElementById('progressWrap').style.display= i===0?'none':'block';
+    if(i===0){ el.innerHTML=screenDetails(); bindDetails(); }
+    else if(i<=P.length){ el.innerHTML=screenPillar(i); bindPillar(i); }
+    else { el.innerHTML=screenReview(); bindReview(); }
+    renderProgress(); window.scrollTo(0,0);
+  }
+
+  function invalid(msg){
+    document.getElementById('loading').outerHTML='<div class="card" style="text-align:center;padding:48px 24px"><h2>This survey link is not valid</h2><p class="muted">'+esc(msg)+'</p></div>';
+  }
+  async function start(){
+    if(CODE.length<6){ invalid('Please open the survey using the full link you were sent.'); return; }
+    let j;
+    try{
+      const r=await fetch(API_URL+'?action=config&c='+encodeURIComponent(CODE),{cache:'no-store'});
+      j=await r.json();
+    }catch(e){ invalid('The survey could not be loaded. Please check your internet connection and try again.'); return; }
+    if(!j || !j.ok){ invalid('The link may be incorrect or the survey may have closed. Please contact the person who sent it.'); return; }
+    CFG=j.config; ORG=j.org;
+    const S=CFG.settings;
+    document.title=(S.title||'Survey')+' — '+(S.subtitle||'');
+    document.getElementById('brand').innerHTML=esc(S.brand||'')+'<small>'+esc(S.round||'')+'</small>';
+    const prev=restore();
+    state = prev && prev.answers ? prev : {org:'',role:'',department:'',answers:{},comments:{}};
+    state.org=ORG;
+    document.getElementById('loading').remove();
+    go(0);
+  }
+  start();
+})();
+</script>
+</body>
+</html>
