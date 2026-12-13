@@ -1,7 +1,7 @@
 /* Survey configuration.
    Questions, settings and branding are NOT stored here. They are loaded
    live from the Google Sheet, and only for a valid survey link (?c=CODE). */
-const API_URL = 'https://script.google.com/macros/s/AKfycbz-hwPUqPVPN1GXhpaoYsUB8-4lSvP53jQY4sG67Fn00lEYRp77iJpI8M8MQa5YmIzu/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwsRXnMtfzYFc3TmRZuFpnDROI3C9AwgkYhxCNNfaRJmgLtBHvCYmQBT4JNNoNhMavY/exec';
 
 function splitList(s) { return String(s || '').split(',').map(x => x.trim()).filter(Boolean); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
