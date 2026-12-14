@@ -253,8 +253,10 @@
     const parts=[name]; if(S.report_contact) parts.push(S.report_contact);
     const q=t=>'"'+String(t).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/[\r\n]+/g,' ')+'"';
     let el=document.getElementById('pfoot'); if(!el){ el=document.createElement('style'); el.id='pfoot'; document.head.appendChild(el); }
-    el.textContent='@page{@bottom-left{content:'+q(parts.join('   ·   '))+';font-size:8pt;color:#555;font-family:Arial,sans-serif}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:8pt;color:#555;font-family:Arial,sans-serif}}';
+    const stamp=new Date().toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+    el.textContent='@page{@top-left{content:'+q(stamp)+';font-size:8pt;color:#555;font-family:Arial,sans-serif}@bottom-left{content:'+q(parts.join('   ·   '))+';font-size:8pt;color:#555;font-family:Arial,sans-serif}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:8pt;color:#555;font-family:Arial,sans-serif}}';
   }
+  window.addEventListener('beforeprint',()=>{ if(CFG) printFooter(); });
   function render(){
     printFooter();
     const rows=filtered(), body=document.getElementById('body');
