@@ -64,12 +64,53 @@
   .empty{padding:40px;text-align:center;color:var(--ink-2)}
   .tablewrap{overflow-x:auto}
   @media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.pbar,.axis{grid-template-columns:1fr}.axis .first,.axis .last{display:none}}
+  .scope{font-size:15px;color:var(--ink);margin:0 0 12px}
+  .scope b{color:var(--accent)}
+  .kpi.k-resp{background:#e3f0f2;border-color:#c6dfe3}
+  .kpi.k-overall{background:#1f4e5f;border-color:#1f4e5f;color:#fff}
+  .kpi.k-overall .lab,.kpi.k-overall .sub{color:#d6e6ea}
+  .kpi.k-overall .val small{color:#b9d2d8}
+  .kpi.k-best{background:#e6f4ea;border-color:#c5e4cf}
+  .kpi.k-worst{background:#fdf1dc;border-color:#f3dcae}
+  .kpi .lab{font-weight:600;letter-spacing:.01em}
+  .pbar .nm b{font-weight:700}
+  .dist{height:20px}
+  .dist i{position:relative;font-style:normal;font-size:10.5px;font-weight:600;line-height:20px;text-align:center;overflow:hidden;white-space:nowrap}
+  .pillar-sec h3.pt{font-family:var(--serif);font-weight:400;font-size:18px;color:var(--accent);margin:0 0 12px}
+  .pillar-sec .cm{margin-top:18px}
+  .pillar-sec .cm h4{font-size:14px;margin:0 0 8px;color:var(--accent)}
+  .print-only{display:none}
   @media print{
+    @page{size:A4;margin:14mm 12mm}
     body{background:#fff}.topbar{background:#fff;color:var(--ink);border-bottom:2px solid var(--accent)}
-    .noprint,.filters label select,.filters .btn{display:none!important}
-    section.card,.kpi{break-inside:avoid;border-color:#ddd}
-    .filters{padding:6px 0}
+    .noprint,.filters{display:none!important}
+    .print-only{display:block}
+    section.card{border-color:#ddd;box-shadow:none}
+    .kpi{break-inside:avoid}
+    .pb{break-before:page;page-break-before:always}
+    .keep{break-inside:avoid;page-break-inside:avoid}
+    tr{break-inside:avoid}
+    .tablewrap{overflow:visible}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{font-size:12px}
+    .wrap{max-width:none;padding:0}
+    section.card{padding:14px 16px;margin-top:0}
+    h2{font-size:19px}
+    .pbar,.axis{grid-template-columns:230px 1fr 150px}
+    .axis .first,.axis .last{display:block}
+    .kpis{grid-template-columns:1fr 1fr}
+    table{font-size:11px}
+    th,td{padding:4px 6px}
+    th{font-size:10px}
+    .stmt td.txt{max-width:none;width:52%}
+    .stmt th:nth-child(3){min-width:0!important;width:24%}
+    .dist{height:16px;min-width:0}
+    .dist i{line-height:16px;font-size:9px}
+    .legend{font-size:10px}
+    .pillar-sec h3.pt{font-size:15px;margin-bottom:6px}
+    .pillar-sec .cm{margin-top:10px}
+    .comments blockquote,.pillar-sec blockquote{padding:4px 10px;margin:0 0 4px;font-size:11px}
+    .heat td.cell{padding:4px}
   }
 </style>
 </head>
@@ -205,9 +246,13 @@
   }
 
   /* ---------- main render ---------- */
+  function tc(x){ return String(x).replace(/\b([a-z])/g,(m,c)=>c.toUpperCase()); }
   function render(){
     const rows=filtered(), body=document.getElementById('body');
-    const scopeTxt=[F.org||'All organisations',F.department||'all departments',F.role||'all roles'].join(' · ')+(F.round?' · '+F.round:'');
+    let scope='<span>Organisation: <b>'+esc(F.org||'All organisations')+'</b></span>';
+    if(F.department) scope+=' &nbsp;·&nbsp; Department: <b>'+esc(F.department)+'</b>';
+    if(F.role) scope+=' &nbsp;·&nbsp; Role: <b>'+esc(F.role)+'</b>';
+    if(F.round) scope+=' &nbsp;·&nbsp; Round: <b>'+esc(F.round)+'</b>';
     if(!rows.length){ body.innerHTML='<div class="card empty">No responses match these filters yet.</div>'; return; }
     if(rows.length<minN() && (F.department||F.role)){
       body.innerHTML='<div class="card empty">Only '+rows.length+' response(s) match this selection. Results are hidden below '+minN()+' responses to protect anonymity. Widen the filters.</div>'; return;
@@ -217,34 +262,36 @@
     const best=ranked[0], worst=ranked[ranked.length-1];
     const pIndex=id=>CFG.pillars.findIndex(p=>p.id===id)+1;
 
-    let h='<p class="small muted" style="margin:0 0 12px">Showing: '+esc(scopeTxt)+'</p>';
+    /* page 1: scope + KPI boxes */
+    let h='<p class="scope">'+scope+'</p>';
     h+='<div class="kpis">'+
-      '<div class="kpi"><div class="lab">Responses</div><div class="val">'+S.n+'</div><div class="sub">'+uniq(rows.map(r=>r.org)).length+' organisation(s)</div></div>'+
-      '<div class="kpi"><div class="lab">Overall maturity score</div><div class="val">'+fmt(S.overall)+' <small>/ 5</small></div><div class="sub">'+lvlBadge(S.overall)+'</div></div>'+
-      '<div class="kpi"><div class="lab">Strongest pillar</div><div class="val" style="font-size:22px;margin-top:6px">'+(best?fmt(S.P[best.id].avg):'—')+'</div><div class="sub">'+(best?pIndex(best.id)+' · '+esc(best.name):'')+'</div></div>'+
-      '<div class="kpi"><div class="lab">Weakest pillar</div><div class="val" style="font-size:22px;margin-top:6px">'+(worst?fmt(S.P[worst.id].avg):'—')+'</div><div class="sub">'+(worst?pIndex(worst.id)+' · '+esc(worst.name):'')+'</div></div>'+
+      '<div class="kpi k-resp"><div class="lab">Responses</div><div class="val">'+S.n+'</div><div class="sub">'+uniq(rows.map(r=>r.org)).length+' Organisation(s)</div></div>'+
+      '<div class="kpi k-overall"><div class="lab">Overall Maturity Score</div><div class="val">'+fmt(S.overall)+' <small>/ 5</small></div><div class="sub">'+lvlBadge(S.overall)+'</div></div>'+
+      '<div class="kpi k-best"><div class="lab">Strongest Pillar</div><div class="val" style="font-size:22px;margin-top:6px">'+(best?fmt(S.P[best.id].avg):'—')+'</div><div class="sub">'+(best?pIndex(best.id)+' · '+esc(best.name):'')+'</div></div>'+
+      '<div class="kpi k-worst"><div class="lab">Weakest Pillar</div><div class="val" style="font-size:22px;margin-top:6px">'+(worst?fmt(S.P[worst.id].avg):'—')+'</div><div class="sub">'+(worst?pIndex(worst.id)+' · '+esc(worst.name):'')+'</div></div>'+
     '</div>';
 
-    /* pillar bars */
-    h+='<section class="card"><div class="sec-head"><h2>Pillar scores</h2><span class="small muted">Average of valid ratings, N/A excluded · gridlines mark maturity bands</span></div>';
+    /* page 2: Executive Summary (pillar bars) */
+    h+='<section class="card pb keep"><div class="sec-head"><h2>Executive Summary</h2><span class="small muted">Average of valid ratings, N/A excluded · gridlines mark maturity bands</span></div>';
     CFG.pillars.forEach((p,i)=>{
       const o=S.P[p.id], w=o.avg==null?0:((o.avg-1)/4*100);
-      h+='<div class="pbar"><div class="nm">'+(i+1)+' · '+esc(p.name)+'<small>'+o.valid+' valid ratings · '+o.na+' N/A</small></div>'+
+      h+='<div class="pbar"><div class="nm"><b>'+(i+1)+' · '+esc(p.name)+'</b><small>'+o.valid+' valid ratings · '+o.na+' N/A</small></div>'+
         '<div class="track" data-tip="'+esc(p.name)+': '+fmt(o.avg)+' / 5 ('+o.valid+' valid ratings)">'+
           [1.8,2.6,3.4,4.2].map(b=>'<span class="band" style="left:'+((b-1)/4*100)+'%"></span>').join('')+
           '<span class="fill" style="width:'+w+'%"></span></div>'+
         '<div class="v"><b>'+fmt(o.avg)+'</b>'+lvlBadge(o.avg)+'</div></div>';
     });
-    h+='<div class="axis"><span class="first"></span><div class="ticks">'+[1,2,3,4,5].map(t=>'<span style="left:'+((t-1)/4*100)+'%">'+t+'</span>').join('')+'</div><span class="last"></span></div>';
-    h+='<div class="tablewrap" style="margin-top:18px"><table><thead><tr><th>Transformation pillar</th><th class="num">Weight</th><th class="num">Total score</th><th class="num">Valid responses</th><th class="num">Average / 5</th><th>Maturity level</th></tr></thead><tbody>'+
-      CFG.pillars.map((p,i)=>{ const o=S.P[p.id]; return '<tr><td>'+(i+1)+' – '+esc(p.name)+'</td><td class="num">'+(Number(p.weight)||20)+'%</td><td class="num">'+o.total+'</td><td class="num">'+o.valid+'</td><td class="num"><b>'+fmt(o.avg)+'</b></td><td>'+lvlBadge(o.avg)+'</td></tr>'; }).join('')+
+    h+='<div class="axis"><span class="first"></span><div class="ticks">'+[1,2,3,4,5].map(t=>'<span style="left:'+((t-1)/4*100)+'%">'+t+'</span>').join('')+'</div><span class="last"></span></div></section>';
+
+    /* page 3: Transformation Maturity Table + Breakdown */
+    h+='<section class="card pb keep"><div class="sec-head"><h2>Transformation Maturity Table</h2></div><div class="tablewrap"><table><thead><tr><th>Transformation Pillar</th><th class="num">Weight</th><th class="num">Total Score</th><th class="num">Valid Responses</th><th class="num">Average</th><th>Maturity Level</th></tr></thead><tbody>'+
+      CFG.pillars.map((p,i)=>{ const o=S.P[p.id]; return '<tr><td><b>'+(i+1)+' – '+esc(p.name)+'</b></td><td class="num">'+(Number(p.weight)||20)+'%</td><td class="num">'+o.total+'</td><td class="num">'+o.valid+'</td><td class="num"><b>'+fmt(o.avg)+'</b></td><td>'+lvlBadge(o.avg)+'</td></tr>'; }).join('')+
       '<tr><td><b>Overall</b> (weighted average of pillar averages)</td><td></td><td></td><td></td><td class="num"><b>'+fmt(S.overall)+'</b></td><td>'+lvlBadge(S.overall)+'</td></tr>'+
     '</tbody></table></div></section>';
 
-    /* breakdown heatmap */
     const dims={department:'Department',role:'Role',org:'Organisation'};
     const groups=uniq(rows.map(r=>r[breakdownDim]));
-    h+='<section class="card"><div class="sec-head"><h2>Breakdown by '+dims[breakdownDim].toLowerCase()+'</h2><div class="seg noprint">'+
+    h+='<section class="card keep"><div class="sec-head"><h2>Breakdown By '+dims[breakdownDim]+'</h2><div class="seg noprint">'+
       Object.keys(dims).map(k=>'<button data-dim="'+k+'" class="'+(k===breakdownDim?'on':'')+'">'+dims[k]+'</button>').join('')+'</div></div>'+
       '<div class="tablewrap"><table class="heat"><thead><tr><th>'+dims[breakdownDim]+'</th><th class="num">n</th>'+CFG.pillars.map((p,i)=>'<th data-tip="'+esc(p.name)+'">P'+(i+1)+'</th>').join('')+'<th>Overall</th></tr></thead><tbody>';
     groups.forEach(g=>{
@@ -253,42 +300,39 @@
         (sc==null?'<td class="cell sup">—</td>':'<td class="cell" style="background:'+blue(sc)+';color:'+(sc>3.4?'#fff':'#0e3d7e')+'" data-tip="'+esc(g)+' · '+esc(label)+': '+fmt(sc)+' ('+(maturityFor(sc,CFG)||{}).name+')">'+fmt(sc)+'</td>');
       h+='<tr><td>'+esc(g)+'</td><td class="num">'+gr.length+'</td>'+CFG.pillars.map(p=>cell(gs.P[p.id].avg,p.name)).join('')+cell(gs.overall,'Overall')+'</tr>';
     });
-    h+='</tbody></table></div><p class="small muted" style="margin:10px 0 0">Darker = higher score. Groups with fewer than '+minN()+' responses are hidden to protect anonymity.</p></section>';
+    h+='</tbody></table></div><p class="small muted" style="margin:10px 0 0">'+CFG.pillars.map((p,i)=>'P'+(i+1)+' = '+esc(p.name)).join(' · ')+'</p><p class="small muted" style="margin:6px 0 0">Darker = higher score. Groups with fewer than '+minN()+' responses are hidden to protect anonymity.</p></section>';
 
-    /* statements */
-    let list=CFG.questions.map(q=>({q,o:S.Q[q.id],pi:CFG.pillars.findIndex(p=>p.id===q.pillar)}));
-    if(stmtSort==='low') list=list.filter(x=>x.o.avg!=null).sort((a,b)=>a.o.avg-b.o.avg);
-    if(stmtSort==='high') list=list.filter(x=>x.o.avg!=null).sort((a,b)=>b.o.avg-a.o.avg);
-    h+='<section class="card"><div class="sec-head"><h2>Statement analysis</h2><div class="seg noprint">'+
-      [['pillar','By pillar'],['low','Lowest first'],['high','Highest first']].map(s=>'<button data-sort="'+s[0]+'" class="'+(s[0]===stmtSort?'on':'')+'">'+s[1]+'</button>').join('')+'</div></div>'+
-      '<div class="legend" style="margin-bottom:10px">'+DIST.map((c,i)=>'<span><i style="background:'+c+'"></i>'+(i+1)+' '+DIST_LAB[i]+'</span>').join('')+'</div>'+
-      '<div class="tablewrap"><table class="stmt"><thead><tr><th>#</th><th>Statement</th><th style="min-width:180px">Response spread</th><th class="num">Avg</th><th class="num">% agree</th><th class="num">N/A</th></tr></thead><tbody>';
-    let lastP=null;
-    list.forEach(x=>{
-      if(stmtSort==='pillar' && lastP!==x.pi){ lastP=x.pi; h+='<tr><td colspan="6" style="background:#f6f8f8;font-weight:600;color:var(--accent);font-size:13px">Pillar '+(x.pi+1)+' – '+esc(CFG.pillars[x.pi].name)+'</td></tr>'; }
-      const o=x.o, n=o.valid, agree=n?Math.round(100*(o.dist[3]+o.dist[4])/n):null;
-      const segs=o.dist.map((c,i)=>c?'<i style="width:'+(100*c/n)+'%;background:'+DIST[i]+'" data-tip="'+DIST_LAB[i]+': '+c+' ('+Math.round(100*c/n)+'%)"></i>':'').join('');
-      h+='<tr><td class="pid">'+(x.pi+1)+'.'+x.q.id.split('.').pop()+'</td><td class="txt">'+esc(x.q.text)+'</td><td><div class="dist">'+segs+'</div></td><td class="num"><b>'+fmt(o.avg)+'</b></td><td class="num">'+(agree==null?'—':agree+'%')+'</td><td class="num">'+o.na+'</td></tr>';
-    });
-    h+='</tbody></table></div></section>';
-
-    /* comments */
+    /* page 4+: Statement Analysis */
     const showComments=rows.length>=minN();
-    h+='<section class="card comments"><div class="sec-head"><h2>Comments and examples</h2><span class="small muted">Shown without names, roles or departments</span></div>';
-    if(!showComments) h+='<p class="muted">Comments are hidden for selections with fewer than '+minN()+' responses.</p>';
-    else{
-      let any=false;
-      CFG.pillars.forEach((p,i)=>{
-        const cs=rows.map(r=>(r.comments||{})[p.id]).filter(c=>c&&String(c).trim());
-        if(!cs.length) return; any=true;
-        h+='<h3>Pillar '+(i+1)+' – '+esc(p.name)+' <span class="muted small" style="font-weight:400">('+cs.length+')</span></h3>'+cs.map(c=>'<blockquote>'+esc(c)+'</blockquote>').join('');
+    const legend='<div class="legend" style="margin-bottom:10px">'+DIST.map((c,i)=>'<span><i style="background:'+c+'"></i>'+(i+1)+' '+DIST_LAB[i]+'</span>').join('')+'</div>';
+    const thead='<thead><tr><th>#</th><th>Statement</th><th style="min-width:200px">Response Spread</th><th class="num">Avg</th><th class="num">% Agree</th><th class="num">N/A</th></tr></thead>';
+    const srow=x=>{
+      const o=x.o, n=o.valid, agree=n?Math.round(100*(o.dist[3]+o.dist[4])/n):null;
+      const segs=o.dist.map((c,i)=>{ if(!c) return ''; const pc=Math.round(100*c/n); const fg=(i===0||i===4)?'#fff':'#16202b';
+        return '<i style="width:'+(100*c/n)+'%;background:'+DIST[i]+';color:'+fg+'" data-tip="'+DIST_LAB[i]+': '+c+' ('+pc+'%)">'+(pc>=8?pc+'%':'')+'</i>'; }).join('');
+      return '<tr><td class="pid">'+(x.pi+1)+'.'+x.q.id.split('.').pop()+'</td><td class="txt">'+esc(x.q.text)+'</td><td><div class="dist">'+segs+'</div></td><td class="num"><b>'+fmt(o.avg)+'</b></td><td class="num">'+(agree==null?'—':agree+'%')+'</td><td class="num">'+o.na+'</td></tr>';
+    };
+    let list=CFG.questions.map(q=>({q,o:S.Q[q.id],pi:CFG.pillars.findIndex(p=>p.id===q.pillar)}));
+    const sortSeg='<div class="seg noprint">'+[['pillar','By Pillar'],['low','Lowest First'],['high','Highest First']].map(s=>'<button data-sort="'+s[0]+'" class="'+(s[0]===stmtSort?'on':'')+'">'+s[1]+'</button>').join('')+'</div>';
+    if(stmtSort==='pillar'){
+      CFG.pillars.forEach((p,pi)=>{
+        const items=list.filter(x=>x.pi===pi);
+        h+='<section class="card pb pillar-sec"><div class="sec-head"><h2>Statement Analysis</h2>'+(pi===0?sortSeg:'')+'</div>'+
+          '<h3 class="pt">Pillar '+(pi+1)+' – '+esc(p.name)+' &nbsp;<span class="small muted">Average '+fmt(S.P[p.id].avg)+'</span></h3>'+legend+
+          '<div class="tablewrap"><table class="stmt">'+thead+'<tbody>'+items.map(srow).join('')+'</tbody></table></div>';
+        h+='<div class="cm"><h4>Comments &amp; Examples</h4>';
+        if(!showComments) h+='<p class="muted small">Comments are hidden for selections with fewer than '+minN()+' responses.</p>';
+        else { const cs=rows.map(r=>(r.comments||{})[p.id]).filter(c=>c&&String(c).trim());
+          h+= cs.length ? cs.map(c=>'<blockquote>'+esc(c)+'</blockquote>').join('') : '<p class="muted small">No comments for this pillar.</p>'; }
+        h+='</div></section>';
       });
-      if(!any) h+='<p class="muted">No comments in this selection.</p>';
+    } else {
+      list=list.filter(x=>x.o.avg!=null).sort((a,b)=>stmtSort==='low'?a.o.avg-b.o.avg:b.o.avg-a.o.avg);
+      h+='<section class="card pb"><div class="sec-head"><h2>Statement Analysis</h2>'+sortSeg+'</div>'+legend+'<div class="tablewrap"><table class="stmt">'+thead+'<tbody>'+list.map(srow).join('')+'</tbody></table></div></section>';
     }
-    h+='</section>';
 
-    /* maturity scale + note */
-    h+='<section class="card"><div class="sec-head"><h2>Maturity scale</h2></div><table class="scale-tbl"><thead><tr><th>Average score</th><th>Maturity level</th><th>Description</th></tr></thead><tbody>'+
+    /* last page: maturity scale + note */
+    h+='<section class="card pb keep"><div class="sec-head"><h2>Maturity Scale</h2></div><table class="scale-tbl"><thead><tr><th>Average Score</th><th>Maturity Level</th><th>Description</th></tr></thead><tbody>'+
       CFG.maturity.map(m=>'<tr><td>'+Number(m.min).toFixed(2)+'–'+Number(m.max).toFixed(2)+'</td><td>'+lvlBadge((Number(m.min)+Number(m.max))/2)+'</td><td>'+esc(m.desc)+'</td></tr>').join('')+
       '</tbody></table>'+(CFG.note?'<p class="note" style="margin-top:16px"><b>Validation note.</b> '+esc(CFG.note)+'</p>':'')+'</section>';
 
