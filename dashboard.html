@@ -29,7 +29,7 @@
   .pbar .nm{font-size:14px}
   .pbar .nm small{display:block;color:var(--ink-3);font-size:12px}
   .track{position:relative;height:22px;border-left:1px solid var(--line-2)}
-  .track .fill{position:absolute;left:0;top:3px;bottom:3px;background:#2370cd;border-radius:0 4px 4px 0}
+  .track .fill{position:absolute;left:0;top:3px;bottom:3px;background:#2f7f78;border-radius:0 4px 4px 0}
   .track .band{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--line-2)}
   .axis{display:grid;grid-template-columns:minmax(180px,300px) 1fr 170px;gap:14px;font-size:11px;color:var(--ink-3)}
   .axis .ticks{position:relative;height:16px}
@@ -142,8 +142,8 @@
   let CFG, ROWS=[], SOURCE='';
   const F={round:'',org:'',department:'',role:''};
   let breakdownDim='department', stmtSort='pillar';
-  const DIST=['#c23b3c','#f0a3a3','#d3d7db','#8fbbe8','#2370cd'];
-  const DIST_LAB=['Strongly disagree','Disagree','Neither','Agree','Strongly agree'];
+  const DIST=['#9E2A2B','#E07A5F','#CFCBC4','#5FA8A0','#1F5F5B'];
+  const DIST_LAB=['Strongly Disagree','Disagree','Neutral','Agree','Strongly Agree'];
   const KEY_STORE='diag_admin_key';
 
   /* ---------- tooltip ---------- */
@@ -217,12 +217,12 @@
   }
 
   function blue(score){
-    const stops=['#e3eefb','#b6d5f8','#84b9f3','#519ced','#2370cd','#1757ac'];
+    const stops=['#e6f2f0','#c2e0db','#94c9c0','#5fa8a0','#2f7f78','#1f5f5b'];
     const t=Math.max(0,Math.min(1,(score-1)/4)); return stops[Math.round(t*(stops.length-1))];
   }
   function lvlBadge(sc){
     const m=maturityFor(sc,CFG); if(!m) return '<span class="muted small">—</span>';
-    const bg=['#eef3f9','#d7e6f8','#a9cbf2','#4f93e0','#1757ac'][m.level-1], fg=m.level>=4?'#fff':'#0e3d7e';
+    const bg=['#eef4f3','#d4e9e5','#a6d1c9','#4f9c93','#1f5f5b'][m.level-1], fg=m.level>=4?'#fff':'#174a46';
     return '<span class="lvl" style="background:'+bg+';color:'+fg+'" data-tip="'+esc(m.desc)+'">L'+m.level+' · '+esc(m.name)+'</span>';
   }
 
@@ -297,18 +297,18 @@
     groups.forEach(g=>{
       const gr=rows.filter(r=>r[breakdownDim]===g), gs=score(gr), sup=gr.length<minN();
       const cell=(sc,label)=> sup? '<td class="cell sup" data-tip="Hidden: fewer than '+minN()+' responses">—</td>' :
-        (sc==null?'<td class="cell sup">—</td>':'<td class="cell" style="background:'+blue(sc)+';color:'+(sc>3.4?'#fff':'#0e3d7e')+'" data-tip="'+esc(g)+' · '+esc(label)+': '+fmt(sc)+' ('+(maturityFor(sc,CFG)||{}).name+')">'+fmt(sc)+'</td>');
+        (sc==null?'<td class="cell sup">—</td>':'<td class="cell" style="background:'+blue(sc)+';color:'+(sc>3.4?'#fff':'#123f3b')+'" data-tip="'+esc(g)+' · '+esc(label)+': '+fmt(sc)+' ('+(maturityFor(sc,CFG)||{}).name+')">'+fmt(sc)+'</td>');
       h+='<tr><td>'+esc(g)+'</td><td class="num">'+gr.length+'</td>'+CFG.pillars.map(p=>cell(gs.P[p.id].avg,p.name)).join('')+cell(gs.overall,'Overall')+'</tr>';
     });
     h+='</tbody></table></div><p class="small muted" style="margin:10px 0 0">'+CFG.pillars.map((p,i)=>'P'+(i+1)+' = '+esc(p.name)).join(' · ')+'</p><p class="small muted" style="margin:6px 0 0">Darker = higher score. Groups with fewer than '+minN()+' responses are hidden to protect anonymity.</p></section>';
 
     /* page 4+: Statement Analysis */
     const showComments=rows.length>=minN();
-    const legend='<div class="legend" style="margin-bottom:10px">'+DIST.map((c,i)=>'<span><i style="background:'+c+'"></i>'+(i+1)+' '+DIST_LAB[i]+'</span>').join('')+'</div>';
+    const legend='<div class="legend" style="margin-bottom:10px">'+DIST.map((c,i)=>'<span><i style="background:'+c+'"></i>'+DIST_LAB[i]+'</span>').join('')+'</div>';
     const thead='<thead><tr><th>#</th><th>Statement</th><th style="min-width:200px">Response Spread</th><th class="num">Avg</th><th class="num">% Agree</th><th class="num">N/A</th></tr></thead>';
     const srow=x=>{
       const o=x.o, n=o.valid, agree=n?Math.round(100*(o.dist[3]+o.dist[4])/n):null;
-      const segs=o.dist.map((c,i)=>{ if(!c) return ''; const pc=Math.round(100*c/n); const fg=(i===0||i===4)?'#fff':'#16202b';
+      const segs=o.dist.map((c,i)=>{ if(!c) return ''; const pc=Math.round(100*c/n); const fg=(i===2)?'#16202b':'#fff';
         return '<i style="width:'+(100*c/n)+'%;background:'+DIST[i]+';color:'+fg+'" data-tip="'+DIST_LAB[i]+': '+c+' ('+pc+'%)">'+(pc>=8?pc+'%':'')+'</i>'; }).join('');
       return '<tr><td class="pid">'+(x.pi+1)+'.'+x.q.id.split('.').pop()+'</td><td class="txt">'+esc(x.q.text)+'</td><td><div class="dist">'+segs+'</div></td><td class="num"><b>'+fmt(o.avg)+'</b></td><td class="num">'+(agree==null?'—':agree+'%')+'</td><td class="num">'+o.na+'</td></tr>';
     };
